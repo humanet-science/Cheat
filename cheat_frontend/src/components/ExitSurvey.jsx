@@ -70,7 +70,9 @@ function RadioGroup({ options, value, onChange, name, vertical = false }) {
     );
 }
 
-function NumberScale({ min, max, leftLabel, rightLabel, value, onChange, name }) {
+const NOT_SURE = "Not sure";
+
+function NumberScale({ min, max, leftLabel, rightLabel, value, onChange, name, allowNotSure = false }) {
     const points = Array.from({ length: max - min + 1 }, (_, i) => min + i);
     return (
         <div className="flex items-center gap-4 py-1">
@@ -90,6 +92,18 @@ function NumberScale({ min, max, leftLabel, rightLabel, value, onChange, name })
                 ))}
             </div>
             <span className="text-sm text-gray-500 w-28 shrink-0">{rightLabel}</span>
+            {allowNotSure && (
+                <label className="flex flex-col items-center gap-1 text-sm text-gray-700 cursor-pointer border-l border-gray-200 pl-4 shrink-0">
+                    <input
+                        type="radio"
+                        name={name}
+                        checked={value === NOT_SURE}
+                        onChange={() => onChange(NOT_SURE)}
+                        className="accent-blue-500 w-4 h-4"
+                    />
+                    {NOT_SURE}
+                </label>
+            )}
         </div>
     );
 }
@@ -115,6 +129,19 @@ const RANK_PLAYER_OPTIONS = [
     { value: "left",   label: "Player to your left" },
     { value: "right",  label: "Player to your right" },
     { value: "across", label: "Player across from you" },
+];
+
+// Self-reported strategy. Scales are stored as 1–5 (1 = left label, 5 = right label), "Not sure", or null if unanswered.
+const STRATEGY_SCALES = [
+    { key: "startRank",  text: "When the pile was cleared and it was my turn to start a new rank, I tended to…", leftLabel: "Always lie",  rightLabel: "Always play the truth" },
+    { key: "noCards",    text: "When it was my turn and I didn't have the right cards, I tended to…",            leftLabel: "Always lie",  rightLabel: "Always call" },
+    { key: "callVsPlay", text: "When I had the right cards and could also call the previous play, I tended to…", leftLabel: "Always play", rightLabel: "Always call" },
+];
+
+const LIE_SIZE_OPTIONS = [
+    { value: "one",     label: "Play one card" },
+    { value: "several", label: "Play several cards" },
+    { value: NOT_SURE,  label: NOT_SURE },
 ];
 
 // Keys are the attitude components (not shown to participants).
@@ -180,6 +207,8 @@ export default function ExitSurvey({ prolificId, gameId, onSubmit }) {
     const [ownPerformance, setOwnPerformance] = useState(NaN);
     const [fairChance, setFairChance] = useState(NaN);
     const [ranking, setRanking] = useState({ first: "", second: "", third: "", last: "" });
+    const [strategy, setStrategy] = useState({ startRank: NaN, noCards: NaN, callVsPlay: NaN });
+    const [lieSize, setLieSize] = useState("");
     const [aiAttitudes, setAiAttitudes] = useState({ behavioural: NaN, affective: NaN, cognitive: NaN });
     const [comments, setComments] = useState("");
     const [submitted, setSubmitted] = useState(false);
@@ -190,6 +219,10 @@ export default function ExitSurvey({ prolificId, gameId, onSubmit }) {
 
     const latestData = useRef({});
     latestData.current = {
+        strategy: {
+            ...Object.fromEntries(Object.entries(strategy).map(([k, v]) => [k, sliderValue(v)])),
+            lieSize: lieSize || null,
+        },
         otherPlayers,
         preferredPlayers,
         enjoyment: sliderValue(enjoyment),
@@ -309,6 +342,30 @@ export default function ExitSurvey({ prolificId, gameId, onSubmit }) {
                                         />
                                     </div>
                                 ))}
+                            </div>
+                        </Question>
+
+                        <Question label={<>Think about your strategy in the game and answer the following questions (a &ldquo;lie&rdquo; here refers to any play that isn&rsquo;t entirely truthful).</>}>
+                            <div className="space-y-5">
+                                {STRATEGY_SCALES.map(({ key, text, leftLabel, rightLabel }) => (
+                                    <div key={key}>
+                                        <p className="text-sm text-gray-600 mb-1">{text}</p>
+                                        <NumberScale
+                                            min={1}
+                                            max={5}
+                                            leftLabel={leftLabel}
+                                            rightLabel={rightLabel}
+                                            value={strategy[key]}
+                                            onChange={(v) => setStrategy((prev) => ({ ...prev, [key]: v }))}
+                                            name={`strategy-${key}`}
+                                            allowNotSure
+                                        />
+                                    </div>
+                                ))}
+                                <div>
+                                    <p className="text-sm text-gray-600 mb-2">When lying, I preferred to…</p>
+                                    <RadioGroup options={LIE_SIZE_OPTIONS} value={lieSize} onChange={setLieSize} name="strategy-lie-size" />
+                                </div>
                             </div>
                         </Question>
 
