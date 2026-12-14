@@ -369,15 +369,15 @@ export default function ExitSurvey({ prolificId, gameId, onSubmit }) {
                             </div>
                         </Question>
 
-                        <Question label="Do you have any other comments about the game or your experience you would like to tell us?">
-                            <textarea
-                                rows={4}
-                                value={comments}
-                                onChange={(e) => setComments(e.target.value)}
-                                placeholder="Optional"
-                                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm text-gray-700 focus:outline-none focus:ring-blue-500 focus:border-blue-500 resize-y"
-                            />
-                        </Question>
+                        {/*<Question label="Do you have any other comments about the game or your experience you would like to tell us?">*/}
+                        {/*    <textarea*/}
+                        {/*        rows={4}*/}
+                        {/*        value={comments}*/}
+                        {/*        onChange={(e) => setComments(e.target.value)}*/}
+                        {/*        placeholder="Optional"*/}
+                        {/*        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm text-gray-700 focus:outline-none focus:ring-blue-500 focus:border-blue-500 resize-y"*/}
+                        {/*    />*/}
+                        {/*</Question>*/}
                     </div>
 
                     <div className="mb-12">
