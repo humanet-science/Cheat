@@ -1,12 +1,29 @@
 import React, { useState, useRef } from "react";
+import { getAPIBaseURL } from "../config";
+import { report } from "../utils/clientLogger";
 
-const getAPIBaseURL = () => {
-    const hostname = window.location.hostname;
-    if (hostname === "localhost" || hostname === "127.0.0.1") {
-        return "http://localhost:5050";
+// Delays before each retry of the survey POST (a "Failed to fetch" is usually a brief network drop)
+const RETRY_DELAYS_MS = [1000, 2000, 4000];
+
+export async function postSurvey(body) {
+    let lastError;
+    for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt - 1]));
+        try {
+            const res = await fetch(`${getAPIBaseURL()}/api/survey`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body,
+            });
+            if (res.ok) return;
+            lastError = new Error(`HTTP ${res.status}`);
+        } catch (e) {
+            lastError = e;
+        }
+        console.warn(`Survey submit attempt ${attempt + 1} failed: ${lastError}`);
     }
-    return `${window.location.protocol}//${hostname}`;
-};
+    throw lastError;
+}
 
 const labelClassName = "block text-sm font-medium text-gray-700 mb-3";
 
@@ -112,7 +129,6 @@ export default function ExitSurvey({ prolificId, gameId, onSubmit }) {
     const [lieSize, setLieSize] = useState("");
     const [aiAttitudes, setAiAttitudes] = useState({ behavioural: NaN, affective: NaN, cognitive: NaN });
     const [submitted, setSubmitted] = useState(false);
-    const [error, setError] = useState(null);
 
     // Scales are stored as 1–5 (1 = left label, 5 = right label) or "Not sure"; NaN = unanswered → null.
     const scaleValue = (v) => (Number.isNaN(v) ? null : v);
@@ -135,26 +151,26 @@ export default function ExitSurvey({ prolificId, gameId, onSubmit }) {
         if (submitted) return;
         setSubmitted(true);
 
+        const payload = {
+            prolific_id: prolificId,
+            game_id: gameId ?? null,
+            survey: { ...latestData.current },
+        };
         try {
-            await fetch(`${getAPIBaseURL()}/api/survey`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    prolific_id: prolificId,
-                    game_id: gameId ?? null,
-                    survey: { ...latestData.current },
-                }),
-            });
+            await postSurvey(JSON.stringify(payload));
         } catch (e) {
             console.error("Failed to submit survey:", e);
-            setError("There was a problem submitting your response. Your data may not have been saved.");
+            // Backup copy: the client log retries while offline and is saved to client_log.jsonl
+            // (kind "survey_fallback", survey under "survey_payload") in the game's output folder.
+            // Nested so the log's own prolific_id/game_id fields cannot overwrite the survey's.
+            report("survey_fallback", { survey_payload: payload }, { immediate: true });
         }
 
         onSubmit();
     }
 
 
-    if (submitted && !error) {
+    if (submitted) {
         return (
             <div className="h-screen flex items-center justify-center">
                 <p className="text-white text-lg">Submitting your responses...</p>
@@ -170,12 +186,6 @@ export default function ExitSurvey({ prolificId, gameId, onSubmit }) {
                         <h3 className="text-lg leading-6 font-medium text-gray-900">Exit Survey</h3>
                         <p className="mt-1 text-sm text-gray-500">Please answer the short survey below.</p>
                     </div>
-
-                    {error && (
-                        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-                            {error}
-                        </div>
-                    )}
 
                     <div className="space-y-6">
                         <Question label="Who were the other players in the game?">
