@@ -38,7 +38,8 @@ const stringify = (arg) => {
 	if (arg instanceof Error) return `${arg.name}: ${arg.message}\n${arg.stack ?? ''}`;
 	if (typeof arg === 'string') return arg;
 	try {
-		return JSON.stringify(arg);
+		// JSON.stringify returns undefined (not a string) for undefined, functions and symbols
+		return JSON.stringify(arg) ?? String(arg);
 	} catch (e) {
 		return String(arg);
 	}
